@@ -1,0 +1,6 @@
+{
+  "name": "MotionVault",
+  "description": "Digital store for app products, Alight Motion XML & 5MB presets, automated photo-to-video creation, and Stripe & PayPal checkout.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

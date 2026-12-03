@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.preferredGateway in ['STRIPE', 'PAYPAL'] &&
+             data.totalSpentCents is int && data.totalSpentCents >= 0 && data.totalSpentCents <= 100000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCartItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.productId is string && isValidId(data.productId) &&
+             data.quantity is int && data.quantity == 1 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPurchase(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.productId is string && isValidId(data.productId) &&
+             data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 120 &&
+             data.category in ['XML_FILE', 'PRESET_5MB', 'APP_PRODUCT'] &&
+             data.priceCents is int && data.priceCents >= 0 && data.priceCents <= 1000000 &&
+             data.paymentMethod in ['STRIPE', 'PAYPAL', 'FREE'] &&
+             data.transactionRef is string && data.transactionRef.size() >= 1 && data.transactionRef.size() <= 128 &&
+             data.fileSizeMb is number && data.fileSizeMb >= 0 && data.fileSizeMb <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOrder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.productIds is list && data.productIds.size() >= 1 && data.productIds.size() <= 20 && data.productIds[0] is string &&
+             data.subtotalCents is int && data.subtotalCents >= 0 && data.subtotalCents <= 5000000 &&
+             data.currency == 'USD' &&
+             data.paymentMethod in ['STRIPE', 'PAYPAL'] &&
+             data.gatewayStatus in ['SUCCEEDED', 'CAPTURED', 'TEST_AUTHORIZED'] &&
+             data.transactionRef is string && data.transactionRef.size() >= 1 && data.transactionRef.size() <= 128 &&
+             data.lastFour is string && data.lastFour.size() <= 16 &&
+             data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudioProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.presetId is string && data.presetId.size() >= 1 && data.presetId.size() <= 64 &&
+             data.presetName is string && data.presetName.size() >= 1 && data.presetName.size() <= 100 &&
+             data.aspectRatio in ['9:16', '16:9', '1:1'] &&
+             data.bpm is int && data.bpm >= 60 && data.bpm <= 200 &&
+             data.durationSec is int && data.durationSec >= 3 && data.durationSec <= 60 &&
+             data.photoCount is int && data.photoCount >= 1 && data.photoCount <= 12 &&
+             data.xmlSizeBytes is int && data.xmlSizeBytes >= 1 && data.xmlSizeBytes <= 5242880 &&
+             data.amprojSizeBytes is int && data.amprojSizeBytes >= 1 && data.amprojSizeBytes <= 5242880 &&
+             data.videoPath is string && data.videoPath.size() <= 300 &&
+             data.xmlPath is string && data.xmlPath.size() <= 300 &&
+             data.amprojPath is string && data.amprojPath.size() <= 300 &&
+             data.xmlPreview is string && data.xmlPreview.size() <= 4000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'preferredGateway', 'totalSpentCents', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredGateway', 'totalSpentCents', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredGateway', 'totalSpentCents', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /cart/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(productId) &&
+                         incoming().productId == productId &&
+                         incoming().keys().hasAll(['userId', 'productId', 'quantity', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'productId', 'quantity', 'createdAt', 'updatedAt']) &&
+                         isValidCartItem(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+
+      match /purchases/{purchaseId} {
+        allow get: if isOwner(userId) && isValidId(purchaseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(purchaseId) &&
+                         incoming().productId == purchaseId &&
+                         incoming().keys().hasAll(['userId', 'productId', 'productTitle', 'category', 'priceCents', 'paymentMethod', 'transactionRef', 'fileSizeMb', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'productId', 'productTitle', 'category', 'priceCents', 'paymentMethod', 'transactionRef', 'fileSizeMb', 'createdAt', 'updatedAt']) &&
+                         isValidPurchase(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         incoming().keys().hasAll(['userId', 'productIds', 'subtotalCents', 'currency', 'paymentMethod', 'gatewayStatus', 'transactionRef', 'lastFour', 'itemCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'productIds', 'subtotalCents', 'currency', 'paymentMethod', 'gatewayStatus', 'transactionRef', 'lastFour', 'itemCount', 'createdAt', 'updatedAt']) &&
+                         isValidOrder(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'presetId', 'presetName', 'aspectRatio', 'bpm', 'durationSec', 'photoCount', 'xmlSizeBytes', 'amprojSizeBytes', 'videoPath', 'xmlPath', 'amprojPath', 'xmlPreview', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'presetId', 'presetName', 'aspectRatio', 'bpm', 'durationSec', 'photoCount', 'xmlSizeBytes', 'amprojSizeBytes', 'videoPath', 'xmlPath', 'amprojPath', 'xmlPreview', 'createdAt', 'updatedAt']) &&
+                         isValidStudioProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidStudioProject(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+    }
+  }
+}

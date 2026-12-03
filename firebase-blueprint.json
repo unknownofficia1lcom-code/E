@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user store profile and preferred payment gateway.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "preferredGateway": { "type": "string", "enum": ["STRIPE", "PAYPAL"] },
+        "totalSpentCents": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "email", "preferredGateway", "totalSpentCents", "createdAt", "updatedAt"]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "Store product added to the user's shopping cart.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "productId", "quantity", "createdAt", "updatedAt"]
+    },
+    "PurchaseRecord": {
+      "title": "PurchaseRecord",
+      "description": "Unlocked digital store entitlement for an XML file, 5MB preset, or app product.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productTitle": { "type": "string" },
+        "category": { "type": "string", "enum": ["XML_FILE", "PRESET_5MB", "APP_PRODUCT"] },
+        "priceCents": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["STRIPE", "PAYPAL", "FREE"] },
+        "transactionRef": { "type": "string" },
+        "fileSizeMb": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "productId", "productTitle", "category", "priceCents", "paymentMethod", "transactionRef", "fileSizeMb", "createdAt", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Immutable payment transaction receipt processed via Stripe or PayPal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productIds": { "type": "array" },
+        "subtotalCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["STRIPE", "PAYPAL"] },
+        "gatewayStatus": { "type": "string", "enum": ["SUCCEEDED", "CAPTURED", "TEST_AUTHORIZED"] },
+        "transactionRef": { "type": "string" },
+        "lastFour": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "productIds", "subtotalCents", "currency", "paymentMethod", "gatewayStatus", "transactionRef", "lastFour", "itemCount", "createdAt", "updatedAt"]
+    },
+    "StudioProject": {
+      "title": "StudioProject",
+      "description": "Photo-to-video creation converted to Alight Motion XML and 5MB preset bundle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "presetId": { "type": "string" },
+        "presetName": { "type": "string" },
+        "aspectRatio": { "type": "string", "enum": ["9:16", "16:9", "1:1"] },
+        "bpm": { "type": "integer" },
+        "durationSec": { "type": "integer" },
+        "photoCount": { "type": "integer" },
+        "xmlSizeBytes": { "type": "integer" },
+        "amprojSizeBytes": { "type": "integer" },
+        "videoPath": { "type": "string" },
+        "xmlPath": { "type": "string" },
+        "amprojPath": { "type": "string" },
+        "xmlPreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "presetId", "presetName", "aspectRatio", "bpm", "durationSec", "photoCount", "xmlSizeBytes", "amprojSizeBytes", "videoPath", "xmlPath", "amprojPath", "xmlPreview", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and payment gateway preferences."
+    },
+    "/users/{userId}/cart/{productId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "Per-user persisted shopping cart items."
+    },
+    "/users/{userId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PurchaseRecord" },
+      "description": "User-owned unlocked products (XML files, 5MB presets, app products)."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Immutable Stripe and PayPal payment transaction receipts."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/StudioProject" },
+      "description": "User's generated photo-to-video MP4, Alight Motion XML, and 5MB preset projects."
+    }
+  }
+}

@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">MotionVault</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_profile">Profile</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="checkout_title">Secure Checkout</string>
+    <string name="create_video_cta">Render Video + XML + 5MB Preset</string>
+</resources>
